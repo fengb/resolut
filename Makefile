@@ -18,7 +18,7 @@ WUT_ROOT := $(DEVKITPRO)/wut
 # DATA is a list of directories containing data files
 # INCLUDES is a list of directories containing header files
 #-------------------------------------------------------------------------------
-TARGET		:=	ExamplePlugin
+TARGET		:=	example_plugin
 BUILD		:=	build
 SOURCES		:=	src src/utils
 DATA		:=	data
@@ -30,7 +30,7 @@ INCLUDES	:=	src
 CFLAGS	:=	-g -Wall -O2 -ffunction-sections \
 			$(MACHDEP)
 
-CFLAGS	+=	$(INCLUDE) -D__WIIU__ -D__WUT__ -D__WUPS__ 
+CFLAGS	+=	$(INCLUDE) -D__WIIU__ -D__WUT__ -D__WUPS__ -D'APP_NAME="$(TARGET)"'
 
 CXXFLAGS	:= $(CFLAGS)
 
