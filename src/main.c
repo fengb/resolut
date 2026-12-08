@@ -1,11 +1,10 @@
 #include "utils/logger.h"
-#include <coreinit/filesystem.h>
-#include <malloc.h>
-#include <stdbool.h>
+#include <avm/tv.h>
+#include <coreinit/title.h>
+#include <gx2/surface.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <wups.h>
-#include <wups/button_combo/api.h>
-#include <wups/config/WUPSConfigItemBoolean.h>
 #include <wups/config/WUPSConfigItemMultipleValues.h>
 #include <wups/config/WUPSConfigItemStub.h>
 
@@ -28,55 +27,133 @@ WUPS_PLUGIN_LICENSE("BSD");
 WUPS_USE_WUT_DEVOPTAB();    // Use the wut devoptabs
 WUPS_USE_STORAGE(APP_NAME); // Unique id for the storage api
 
-WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHandle root) {
-    {
-        // Let's create a new category called "Settings"
-        WUPSConfigCategoryHandle settingsCategory;
-        WUPSConfigAPICreateCategoryOptionsV1 settingsCategoryOptions = {.name = "Settings"};
-        if (WUPSConfigAPI_Category_Create(settingsCategoryOptions, &settingsCategory) !=
-            WUPSCONFIG_API_RESULT_SUCCESS) {
-            DEBUG_FUNCTION_LINE_ERR("Failed to create settings category");
-            return WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
-        }
+static uint32_t sGX2CurrentWidth  = 0;
+static uint32_t sGX2CurrentHeight = 0;
 
-        // Add the category to the root.
-        if (WUPSConfigAPI_Category_AddCategory(root, settingsCategory) != WUPSCONFIG_API_RESULT_SUCCESS) {
-            DEBUG_FUNCTION_LINE_ERR("Failed to add category to root item");
+static bool sConfigMenuOpen = false;
+
+static ConfigItemMultipleValuesPair sResolutionOptions[] = {
+        {0, "System"},
+        {1080, "1080"},
+        {720, "720"},
+        {480, "480"},
+};
+
+static WUPSStorageError WUPSStorageAPI_GetOrCreateSubItem(wups_storage_item parent, const char *key, wups_storage_item *outItem) {
+    WUPSStorageError status = WUPSStorageAPI_GetSubItem(parent, key, outItem);
+    if (status != WUPS_STORAGE_ERROR_NOT_FOUND) {
+        return status;
+    }
+    return WUPSStorageAPI_CreateSubItem(parent, key, outItem);
+}
+
+
+static uint32_t LoadResolutionForTitle(uint64_t titleId) {
+    char key[32];
+    snprintf(key, sizeof(key), "0x%016llX", (unsigned long long) titleId);
+
+    wups_storage_item resolutions;
+    if (WUPSStorageAPI_GetOrCreateSubItem(NULL, "resolutions", &resolutions) != WUPS_STORAGE_ERROR_SUCCESS) {
+        // TODO: error
+        return 0;
+    }
+
+    uint32_t value = 0;
+    if (WUPSStorageAPI_GetU32(resolutions, key, &value) != WUPS_STORAGE_ERROR_SUCCESS) {
+        // TODO: error
+        return 0;
+    }
+    return value;
+}
+
+static void SaveResolutionForTitle(uint64_t titleId, uint32_t value) {
+    char key[32];
+    snprintf(key, sizeof(key), "0x%016llX", (unsigned long long) titleId);
+
+    wups_storage_item resolutions;
+    if (WUPSStorageAPI_GetOrCreateSubItem(NULL, "resolutions", &resolutions) != WUPS_STORAGE_ERROR_SUCCESS) {
+        // TODO: error
+        return;
+    }
+
+    if (value == 0) {
+        WUPSStorageAPI_DeleteItem(resolutions, key);
+    } else {
+        WUPSStorageAPI_StoreU32(resolutions, key, value);
+    }
+    WUPSStorageAPI_SaveStorage(false);
+}
+
+static void ApplyResolution(uint32_t value) {
+    if (value == 0) {
+        return;
+    }
+
+    AVMTvResolution resolution;
+    switch (value) {
+        case 1080:
+            resolution = AVM_TV_RESOLUTION_1080P;
+            break;
+        case 720:
+            resolution = AVM_TV_RESOLUTION_720P;
+            break;
+        case 480:
+            resolution = AVM_TV_RESOLUTION_480P;
+            break;
+        default:
+            return;
+    }
+    AVMSetTVScanResolution(resolution);
+}
+
+static void ResolutionOptionChanged(ConfigItemMultipleValues *item, uint32_t newValue) {
+    ApplyResolution(newValue);
+    SaveResolutionForTitle(OSGetTitleID(), newValue);
+}
+
+static void gx2RecordResolution(const GX2ColorBuffer *buffer, GX2ScanTarget scanTarget) {
+    if (sConfigMenuOpen || buffer == NULL || !(scanTarget & GX2_SCAN_TARGET_TV)) {
+        return;
+    }
+
+    sGX2CurrentWidth  = buffer->surface.width;
+    sGX2CurrentHeight = buffer->surface.height;
+}
+
+WUPSConfigAPICallbackStatus ConfigMenuOpenedCallback(WUPSConfigCategoryHandle root) {
+    sConfigMenuOpen = true;
+
+    uint64_t currentTitleId     = OSGetTitleID();
+    uint32_t selectedResolution = LoadResolutionForTitle(currentTitleId);
+
+    int currentIndex = 0;
+    for (int i = 0; i < 4; i++) {
+        if (sResolutionOptions[i].value == selectedResolution) {
+            currentIndex = i;
+            break;
         }
     }
-    {
-        // We can also directly add items to the root category
-        if (WUPSConfigItemStub_AddToCategory(root, "This is stub item without category") !=
-            WUPSCONFIG_API_RESULT_SUCCESS) {
-            DEBUG_FUNCTION_LINE_ERR("Failed to add stub item to root category");
-            return WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
-        }
-        ConfigItemMultipleValuesPair values[10];
-        int numOfElements = sizeof(values) / sizeof(values[0]);
-        for (int i = 0; i < numOfElements; i++) {
-#define STR_SIZE 10
-            char *str = (char *) malloc(STR_SIZE);
-            if (!str) {
-                OSFatal("Failed to allocate memory");
-            }
-            snprintf(str, STR_SIZE, "%d", i);
-            values[i].value     = i;
-            values[i].valueName = str;
-        }
-        WUPSConfigAPIStatus multValuesRes = WUPSConfigItemMultipleValues_AddToCategory(
-                root, "multival", "Multiple values", 0, 0, values, numOfElements, NULL);
-        for (int i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
-            free((void *) values[i].valueName);
-        }
-        if (multValuesRes != WUPSCONFIG_API_RESULT_SUCCESS) {
-            return WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
-        }
+
+    char linebuf[32];
+    snprintf(linebuf, sizeof(linebuf), "<Rendered resolution: %d>", sGX2CurrentHeight);
+
+    if (WUPSConfigItemStub_AddToCategory(root, linebuf) !=
+        WUPSCONFIG_API_RESULT_SUCCESS) {
+        DEBUG_FUNCTION_LINE_ERR("Failed to add stub item to root category");
+        return WUPSCONFIG_API_CALLBACK_RESULT_ERROR;
     }
+
+    char *identifier = malloc(32);
+    snprintf(identifier, 32, "%016llX", currentTitleId);
+
+    WUPSConfigItemMultipleValues_AddToCategory(root, identifier, "Output resolution", 0, currentIndex, sResolutionOptions, 4,
+                                               ResolutionOptionChanged);
 
     return WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS;
 }
 
 void ConfigMenuClosedCallback() {
+    sConfigMenuOpen = false;
 }
 
 /**
@@ -110,6 +187,9 @@ DEINITIALIZE_PLUGIN() {
 ON_APPLICATION_START() {
     initLogging();
 
+    uint32_t savedResolution = LoadResolutionForTitle(OSGetTitleID());
+    ApplyResolution(savedResolution);
+
     DEBUG_FUNCTION_LINE("ON_APPLICATION_START of " APP_NAME);
 }
 
@@ -126,3 +206,10 @@ ON_APPLICATION_ENDS() {
 ON_APPLICATION_REQUESTS_EXIT() {
     DEBUG_FUNCTION_LINE_INFO("ON_APPLICATION_REQUESTS_EXIT of " APP_NAME);
 }
+
+DECL_FUNCTION(void, GX2CopyColorBufferToScanBuffer, const GX2ColorBuffer *buffer, GX2ScanTarget scanTarget) {
+    gx2RecordResolution(buffer, scanTarget);
+    real_GX2CopyColorBufferToScanBuffer(buffer, scanTarget);
+}
+
+WUPS_MUST_REPLACE(GX2CopyColorBufferToScanBuffer, WUPS_LOADER_LIBRARY_GX2, GX2CopyColorBufferToScanBuffer);
