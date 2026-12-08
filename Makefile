@@ -18,7 +18,7 @@ WUT_ROOT := $(DEVKITPRO)/wut
 # DATA is a list of directories containing data files
 # INCLUDES is a list of directories containing header files
 #-------------------------------------------------------------------------------
-TARGET		:=	example_plugin
+TARGET		:=	resolut
 BUILD		:=	build
 DIST		:=	dist
 SOURCES		:=	src src/utils
