@@ -20,6 +20,7 @@ WUT_ROOT := $(DEVKITPRO)/wut
 #-------------------------------------------------------------------------------
 TARGET		:=	example_plugin
 BUILD		:=	build
+DIST		:=	dist
 SOURCES		:=	src src/utils
 DATA		:=	data
 INCLUDES	:=	src
@@ -62,7 +63,8 @@ LIBDIRS	:= $(PORTLIBS) $(WUPS_ROOT) $(WUT_ROOT)
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 #-------------------------------------------------------------------------------
 
-export OUTPUT	:=	$(CURDIR)/$(TARGET)
+export OUTDIR	:=	$(CURDIR)/$(DIST)
+export OUTPUT	:=	$(CURDIR)/$(DIST)/$(TARGET)
 export TOPDIR	:=	$(CURDIR)
 
 export VPATH	:=	$(foreach dir,$(SOURCES),$(CURDIR)/$(dir)) \
@@ -100,7 +102,7 @@ export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-.PHONY: $(BUILD) clean all
+.PHONY: $(BUILD) $(OUTDIR) clean all
 
 #-------------------------------------------------------------------------------
 all: $(BUILD)
@@ -112,7 +114,7 @@ $(BUILD):
 #-------------------------------------------------------------------------------
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).wps $(TARGET).elf
+	@rm -fr $(BUILD) $(OUTDIR)
 
 #-------------------------------------------------------------------------------
 else
@@ -124,9 +126,11 @@ DEPENDS	:=	$(OFILES:.o=.d)
 # main targets
 #-------------------------------------------------------------------------------
 all	:	$(OUTPUT).wps
+$(OUTDIR):
+	@mkdir -p $@
 
-$(OUTPUT).wps	:	$(OUTPUT).elf
-$(OUTPUT).elf	:	$(OFILES)
+$(OUTPUT).wps	:	$(OUTDIR) $(OUTPUT).elf
+$(OUTPUT).elf	:	$(OUTDIR) $(OFILES)
 
 $(OFILES_SRC)	: $(HFILES_BIN)
 
