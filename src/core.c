@@ -7,11 +7,9 @@ void core_init() {
     core.disabled = 0;
 }
 
-void core_deinit() {
-    core_apply_resolution(0);
-}
+void core_deinit() { core_apply_resolution(0); }
 
-bool core_use_50hz() {
+bool core_sys_50hz() {
     switch (core.sys_resolution) {
     case AVM_TV_RESOLUTION_576P:
     case AVM_TV_RESOLUTION_720P_50HZ:
@@ -23,12 +21,36 @@ bool core_use_50hz() {
     }
 }
 
+uint16_t core_sys_height_px() {
+    switch (core.sys_resolution) {
+    case AVM_TV_RESOLUTION_576I:
+        return 576;
+    case AVM_TV_RESOLUTION_480I:
+    case AVM_TV_RESOLUTION_480P:
+    case AVM_TV_RESOLUTION_480I_PAL60:
+        return 480;
+    case AVM_TV_RESOLUTION_720P:
+    case AVM_TV_RESOLUTION_720P_3D:
+    case AVM_TV_RESOLUTION_720P_50HZ:
+        return 720;
+    case AVM_TV_RESOLUTION_1080I:
+    case AVM_TV_RESOLUTION_1080P:
+    case AVM_TV_RESOLUTION_1080I_50HZ:
+    case AVM_TV_RESOLUTION_1080P_50HZ:
+        return 1080;
+    case AVM_TV_RESOLUTION_576P:
+        return 576;
+    default:
+        return 0;
+    }
+}
+
 AVMTvResolution target_resolution(uint32_t value) {
     if (!core.sys_resolution) {
         return 0;
     }
 
-    if (core_use_50hz()) {
+    if (core_sys_50hz()) {
         switch (value) {
         case 0:
             return core.sys_resolution;

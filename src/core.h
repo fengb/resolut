@@ -13,7 +13,8 @@ extern struct core_data core;
 void core_init();
 void core_deinit();
 
-bool core_use_50hz();
+bool core_sys_50hz();
+uint16_t core_sys_height_px();
 void core_apply_resolution(uint32_t value);
 void core_record_resolution(const GX2ColorBuffer *buffer,
                             GX2ScanTarget scanTarget);

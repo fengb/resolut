@@ -9,18 +9,14 @@
 #include <wups/config/WUPSConfigItemMultipleValues.h>
 #include <wups/config/WUPSConfigItemStub.h>
 
-static ConfigItemMultipleValuesPair s_resolution_options_60hz[] = {
-    {0, "System"},
-    {1080, "1080"},
-    {720, "720"},
-    {480, "SD (480)"},
-};
+static char s_res_option_sys_buffer[16] = "System (?)";
+static char s_res_option_sd_buffer[16] = "SD (480)";
 
-static ConfigItemMultipleValuesPair s_resolution_options_50hz[] = {
-    {0, "System"},
+static ConfigItemMultipleValuesPair s_resolution_options[] = {
+    {0, s_res_option_sys_buffer},
     {1080, "1080"},
     {720, "720"},
-    {480, "SD (576)"},
+    {480, s_res_option_sd_buffer},
 };
 
 static WUPSStorageError
@@ -65,12 +61,9 @@ ConfigMenuOpenedCallback(WUPSConfigCategoryHandle root) {
     uint64_t title_id = OSGetTitleID();
     uint32_t saved_resolution = config_load_resolution(title_id);
 
-    ConfigItemMultipleValuesPair *resolution_options =
-        core_use_50hz() ? s_resolution_options_50hz : s_resolution_options_60hz;
-
     int selected_index = 0;
     for (int i = 0; i < 4; i++) {
-        if (resolution_options[i].value == saved_resolution) {
+        if (s_resolution_options[i].value == saved_resolution) {
             selected_index = i;
             break;
         }
@@ -91,7 +84,7 @@ ConfigMenuOpenedCallback(WUPSConfigCategoryHandle root) {
 
     WUPSConfigItemMultipleValues_AddToCategory(
         root, identifier, "Output resolution", 0, selected_index,
-        resolution_options, 4, ResolutionOptionChanged);
+        s_resolution_options, 4, ResolutionOptionChanged);
 
     return WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS;
 }
@@ -108,6 +101,15 @@ void config_init() {
 
     WUPSStorageAPI_SaveStorage(false);
 
+    uint16_t height = core_sys_height_px();
+    snprintf(s_res_option_sys_buffer, sizeof(s_res_option_sys_buffer),
+             "System (%d)", height);
+
+    if (core_sys_50hz()) {
+        strcpy(s_res_option_sd_buffer, "SD (576)");
+    } else {
+        strcpy(s_res_option_sd_buffer, "SD (480)");
+    }
 }
 
 uint32_t config_load_resolution(uint64_t titleId) {
