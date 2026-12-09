@@ -9,11 +9,18 @@
 #include <wups/config/WUPSConfigItemMultipleValues.h>
 #include <wups/config/WUPSConfigItemStub.h>
 
-static ConfigItemMultipleValuesPair s_resolution_options[] = {
+static ConfigItemMultipleValuesPair s_resolution_options_60hz[] = {
     {0, "System"},
     {1080, "1080"},
     {720, "720"},
-    {480, "480"},
+    {480, "SD (480)"},
+};
+
+static ConfigItemMultipleValuesPair s_resolution_options_50hz[] = {
+    {0, "System"},
+    {1080, "1080"},
+    {720, "720"},
+    {480, "SD (576)"},
 };
 
 static WUPSStorageError
@@ -58,9 +65,12 @@ ConfigMenuOpenedCallback(WUPSConfigCategoryHandle root) {
     uint64_t title_id = OSGetTitleID();
     uint32_t saved_resolution = config_load_resolution(title_id);
 
+    ConfigItemMultipleValuesPair *resolution_options =
+        core_use_50hz() ? s_resolution_options_50hz : s_resolution_options_60hz;
+
     int selected_index = 0;
     for (int i = 0; i < 4; i++) {
-        if (s_resolution_options[i].value == saved_resolution) {
+        if (resolution_options[i].value == saved_resolution) {
             selected_index = i;
             break;
         }
@@ -81,7 +91,7 @@ ConfigMenuOpenedCallback(WUPSConfigCategoryHandle root) {
 
     WUPSConfigItemMultipleValues_AddToCategory(
         root, identifier, "Output resolution", 0, selected_index,
-        s_resolution_options, 4, ResolutionOptionChanged);
+        resolution_options, 4, ResolutionOptionChanged);
 
     return WUPSCONFIG_API_CALLBACK_RESULT_SUCCESS;
 }

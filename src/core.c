@@ -7,29 +7,57 @@ void core_init() {
     core.disabled = 0;
 }
 
-void core_apply_resolution(uint32_t value) {
-    if (value == 0) {
-        if (core.sys_resolution) {
-            AVMSetTVScanResolution(core.sys_resolution);
-        }
-        return;
+bool core_use_50hz() {
+    switch (core.sys_resolution) {
+    case AVM_TV_RESOLUTION_576P:
+    case AVM_TV_RESOLUTION_720P_50HZ:
+    case AVM_TV_RESOLUTION_1080I_50HZ:
+    case AVM_TV_RESOLUTION_1080P_50HZ:
+        return true;
+    default:
+        return false;
+    }
+}
+
+AVMTvResolution target_resolution(uint32_t value) {
+    if (!core.sys_resolution) {
+        return 0;
     }
 
-    AVMTvResolution resolution;
-    switch (value) {
-    case 1080:
-        resolution = AVM_TV_RESOLUTION_1080P;
-        break;
-    case 720:
-        resolution = AVM_TV_RESOLUTION_720P;
-        break;
-    case 480:
-        resolution = AVM_TV_RESOLUTION_480P;
-        break;
-    default:
-        return;
+    if (core_use_50hz()) {
+        switch (value) {
+        case 0:
+            return core.sys_resolution;
+        case 1080:
+            return AVM_TV_RESOLUTION_1080P_50HZ;
+        case 720:
+            return AVM_TV_RESOLUTION_720P_50HZ;
+        case 480:
+            return AVM_TV_RESOLUTION_576P;
+        default:
+            return 0;
+        }
+    } else {
+        switch (value) {
+        case 0:
+            return core.sys_resolution;
+        case 1080:
+            return AVM_TV_RESOLUTION_1080P;
+        case 720:
+            return AVM_TV_RESOLUTION_720P;
+        case 480:
+            return AVM_TV_RESOLUTION_480P;
+        default:
+            return 0;
+        }
     }
-    AVMSetTVScanResolution(resolution);
+}
+
+void core_apply_resolution(uint32_t value) {
+    AVMTvResolution resolution = target_resolution(value);
+    if (resolution) {
+        AVMSetTVScanResolution(resolution);
+    }
 }
 
 void core_record_resolution(const GX2ColorBuffer *buffer,
