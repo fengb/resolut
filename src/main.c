@@ -30,6 +30,8 @@ WUPS_USE_STORAGE(APP_NAME); // Unique id for the storage api
 static uint32_t sGX2CurrentWidth  = 0;
 static uint32_t sGX2CurrentHeight = 0;
 
+static AVMTvResolution sDefaultResolution = 0;
+
 static bool sConfigMenuOpen = false;
 
 static ConfigItemMultipleValuesPair sResolutionOptions[] = {
@@ -86,6 +88,9 @@ static void SaveResolutionForTitle(uint64_t titleId, uint32_t value) {
 
 static void ApplyResolution(uint32_t value) {
     if (value == 0) {
+        if (sDefaultResolution != 0) {
+            AVMSetTVScanResolution(sDefaultResolution);
+        }
         return;
     }
 
@@ -168,6 +173,8 @@ INITIALIZE_PLUGIN() {
         WUPSCONFIG_API_RESULT_SUCCESS) {
         DEBUG_FUNCTION_LINE_ERR("Failed to init config api");
     }
+
+    AVMGetTVScanMode(&sDefaultResolution);
 
     WUPSStorageAPI_SaveStorage(false);
 
