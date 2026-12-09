@@ -7,6 +7,10 @@ void core_init() {
     core.disabled = 0;
 }
 
+void core_deinit() {
+    core_apply_resolution(0);
+}
+
 bool core_use_50hz() {
     switch (core.sys_resolution) {
     case AVM_TV_RESOLUTION_576P:

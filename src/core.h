@@ -11,6 +11,8 @@ struct core_data {
 extern struct core_data core;
 
 void core_init();
+void core_deinit();
+
 bool core_use_50hz();
 void core_apply_resolution(uint32_t value);
 void core_record_resolution(const GX2ColorBuffer *buffer,

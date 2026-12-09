@@ -41,6 +41,7 @@ INITIALIZE_PLUGIN() {
     Gets called when the plugin will be unloaded.
 **/
 DEINITIALIZE_PLUGIN() {
+    core_deinit();
     DEBUG_FUNCTION_LINE("DEINITIALIZE_PLUGIN of " APP_NAME);
 }
 
