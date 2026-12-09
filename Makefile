@@ -21,7 +21,7 @@ WUT_ROOT := $(DEVKITPRO)/wut
 TARGET		:=	resolut
 BUILD		:=	build
 DIST		:=	dist
-SOURCES		:=	src src/utils
+SOURCES		:=	src
 DATA		:=	data
 INCLUDES	:=	src
 
