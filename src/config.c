@@ -66,9 +66,9 @@ ConfigMenuOpenedCallback(WUPSConfigCategoryHandle root) {
         }
     }
 
-    char linebuf[32];
-    snprintf(linebuf, sizeof(linebuf), "<Rendered resolution: %d>",
-             core.render_height);
+    char linebuf[64];
+    snprintf(linebuf, sizeof(linebuf), "<Rendered resolution: %dx%d>",
+             core.render_width, core.render_height);
 
     if (WUPSConfigItemStub_AddToCategory(root, linebuf) !=
         WUPSCONFIG_API_RESULT_SUCCESS) {
